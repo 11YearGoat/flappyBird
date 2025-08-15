@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Adventure PWA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        /* Animations */
+        @keyframes slideInRight {
+            0% { transform: translateX(100%) scale(0.8); opacity: 0; }
+            50% { transform: translateX(-5px) scale(1.02); opacity: 0.9; }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+        
+        @keyframes gearSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(180deg); }
+        }
+        
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 10px rgba(34, 197, 94, 0.4); }
+            50% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.8); }
+        }
+        
+        @keyframes particleFloat {
+            0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-40px) scale(0) rotate(180deg); opacity: 0; }
+        }
+        
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-3px, 3px); }
+            50% { transform: translate(3px, -3px); }
+            75% { transform: translate(-3px, -3px); }
+        }
+        
+        @keyframes confettiFall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+        }
+        
+        @keyframes achievementSlide {
+            0% { transform: translateX(100%); opacity: 0; }
+            20%, 80% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(100%); opacity: 0; }
+        }
+        
+        @keyframes buttonPress {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        
+        /* Component Styles */
+        .settings-panel {
+            animation: slideInRight 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .gear-btn {
+            transition: all 0.3s ease;
+            animation: pulseGlow 2s infinite;
+        }
+        
+        .gear-btn:hover {
+            animation: gearSpin 0.3s ease, pulseGlow 2s infinite;
+            transform: scale(1.1);
+        }
+        
+        .gear-btn:active {
+            animation: buttonPress 0.1s ease;
+        }
+        
+        .particle {
+            animation: particleFloat 1.2s ease-out forwards;
+        }
+        
+        .screen-shake {
+            animation: screenShake 0.4s ease-in-out;
+        }
+        
+        .confetti-piece {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: confettiFall 2.5s linear forwards;
+            z-index: 1000;
+        }
+        
+        .achievement-toast {
+            position: fixed;
+            top: 80px;
+            right: 16px;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            color: #1f2937;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 8px 32px rgba(251, 191, 36, 0.3);
+            animation: achievementSlide 4s ease-in-out forwards;
+            z-index: 1001;
+            max-width: 280px;
+            min-width: 200px;
+        }
+        
+        .game-canvas {
+            border-radius: 12px;
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease;
+        }
+        
+        .game-canvas:hover {
+            transform: scale(1.01);
+        }
+        
+        .toggle-switch {
+            width: 52px;
+            height: 28px;
+            background: #374151;
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle-switch.active {
+            background: #10b981;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .toggle-switch.active .toggle-slider {
+            transform: translateX(24px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #374151, #1f2937);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            transition: transform 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        .achievement-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            transition: all 0.2s ease;
+        }
+        
+        .achievement-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+        }
+        
+        .achievement-item.unlocked {
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-color: #10b981;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #2563eb, #1e40af);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            transition: all 0.2s ease;
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
+        }
+        
+        /* Desktop Optimizations */
+        @media (min-width: 768px) {
+            .game-canvas {
+                width: 400px !important;
+                height: 600px !important;
+            }
+            
+            #gameContainer {
+                padding: 20px;
+            }
+            
+            .settings-panel {
+                right: -350px;
+                width: 350px;
+            }
+            
+            .achievement-toast {
+                right: 24px;
+                top: 100px;
+            }
+        }
+        
+        /* Mobile Optimizations */
+        @media (max-width: 767px) {
+            .settings-panel {
+                width: 100vw;
+                right: -100vw;
+            }
+            
+            .settings-panel.active {
+                right: 0;
+            }
+            
+            .achievement-toast {
+                right: 12px;
+                top: 70px;
+                max-width: calc(100vw - 24px);
+                font-size: 12px;
+            }
+        }
+        
+        /* Accessibility */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        
+        /* Focus states for keyboard navigation */
+        button:focus {
+            outline: 2px solid #fbbf24;
+            outline-offset: 2px;
+        }
+        
+        select:focus {
+            ring: 2px;
+            ring-color: #3b82f6;
+        }
+    </style>
+</head>
+<body>
+    <!-- Install PWA Banner -->
+    <div id="installBanner" class="fixed top-0 left-0 right-0 bg-gradient-to-r from-green-400 to-blue-500 text-white p-3 text-center z-50 hidden transform -translate-y-full transition-transform duration-300">
+        <p class="text-sm font-medium">📱 Install Flappy Adventure for the best experience!</p>
+        <div class="mt-2">
+            <button id="installBtn" class="bg-white text-blue-600 px-4 py-1 rounded-full text-sm font-bold mr-2 hover:bg-gray-100 transition-colors">
+                Install App
+            </button>
+            <button id="dismissBanner" class="text-white opacity-75 hover:opacity-100 transition-opacity">✕</button>
+        </div>
+    </div>
+
+    <div id="gameContainer" class="flex justify-center items-center min-h-screen relative p-4">
+        <canvas id="gameCanvas" width="320" height="568" 
+                class="game-canvas border-4 border-yellow-400 max-w-full max-h-full touch-none"></canvas>
+        
+        <!-- Game UI Overlay -->
+        <div class="absolute inset-0 pointer-events-none">
+            <!-- Score Display -->
+            <div class="absolute top-4 left-4 z-20">
+                <div class="bg-black bg-opacity-60 backdrop-blur-sm px-4 py-3 rounded-xl border border-white border-opacity-20">
+                    <div class="text-white font-bold text-lg">Score: <span id="score" class="text-yellow-300">0</span></div>
+                    <div class="text-white text-sm opacity-75">Best: <span id="highScore" class="text-yellow-300">0</span></div>
+                </div>
+            </div>
+            
+            <!-- Settings Button -->
+            <button id="settingsBtn" 
+                    class="gear-btn absolute top-4 right-4 w-14 h-14 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center pointer-events-auto transition-all z-20 border-2 border-white border-opacity-20">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+            </button>
+            
+            <!-- Instructions -->
+            <div id="instructions" class="absolute bottom-20 left-1/2 transform -translate-x-1/2 z-20">
+                <div class="bg-black bg-opacity-60 backdrop-blur-sm text-white text-lg font-bold px-8 py-4 rounded-full border border-white border-opacity-20">
+                    🎮 TAP TO PLAY 🎮
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Panel -->
+        <div id="settingsPanel" class="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm hidden pointer-events-auto z-40">
+            <div id="settingsPanelContent" class="settings-panel absolute right-0 top-0 h-full w-80 max-w-full bg-gradient-to-br from-gray-800 via-gray-900 to-black border-l border-gray-600 overflow-y-auto">
+                <!-- Close Button -->
+                <button id="closeSettings" class="absolute top-4 right-4 w-10 h-10 bg-red-500 hover:bg-red-400 rounded-full flex items-center justify-center transition-all z-10 border border-red-400">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+                
+                <!-- Settings Content -->
+                <div class="p-6 pt-16 space-y-6">
+                    <h2 class="text-3xl font-bold text-white text-center mb-8">⚙️ Settings</h2>
+                    
+                    <!-- PWA Status -->
+                    <div class="bg-gray-700 bg-opacity-50 rounded-lg p-4 border border-gray-600">
+                        <h3 class="text-white font-medium mb-2 flex items-center">
+                            📱 <span class="ml-2">App Status</span>
+                        </h3>
+                        <div class="text-sm text-green-400" id="pwaStatus">✅ PWA Active - Ready to install!</div>
+                    </div>
+                    
+                    <!-- Difficulty -->
+                    <div class="space-y-3">
+                        <label class="block text-white font-medium text-sm">🎯 Difficulty Level</label>
+                        <select id="difficultySelect" class="w-full p-3 bg-gray-700 text-white rounded-lg border border-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="easy">🟢 Easy - Wider gaps, relaxed pace</option>
+                            <option value="medium" selected>🟡 Medium - Standard challenge</option>
+                            <option value="hard">🔴 Hard - Speed increases with score</option>
+                        </select>
+                        <p class="text-xs text-gray-400" id="difficultyDesc">Standard Flappy Bird experience with balanced difficulty</p>
+                    </div>
+                    
+                    <!-- Theme -->
+                    <div class="space-y-3">
+                        <label class="block text-white font-medium text-sm">🎨 Visual Theme</label>
+                        <select id="themeSelect" class="w-full p-3 bg-gray-700 text-white rounded-lg border border-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="classic" selected>🌊 Classic - Original blue sky</option>
+                            <option value="sunset">🌅 Sunset - Warm orange glow</option>
+                            <option value="ocean">🌊 Ocean - Deep blue depths</option>
+                            <option value="neon">💜 Neon - Cyberpunk vibes</option>
+                            <option value="retro">📺 Retro - Vintage sepia tones</option>
+                            <option value="space">🌌 Space - Cosmic darkness</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Bird Skin -->
+                    <div class="space-y-3">
+                        <label class="block text-white font-medium text-sm">🐦 Bird Character</label>
+                        <select id="skinSelect" class="w-full p-3 bg-gray-700 text-white rounded-lg border border-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="classic" selected>🐦 Classic - Original yellow bird</option>
+                            <option value="ninja">🥷 Ninja - Stealthy black bird</option>
+                            <option value="robot">🤖 Robot - Futuristic metal bird</option>
+                            <option value="rainbow">🌈 Rainbow - Color-changing bird</option>
+                            <option value="pirate">🏴‍☠️ Pirate - Adventurous bird with hat</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Audio & Haptic Controls -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <label class="text-white font-medium text-sm flex items-center">
+                                🔊 <span class="ml-2">Sound Effects</span>
+                            </label>
+                            <div class="toggle-switch active" id="soundToggle">
+                                <div class="toggle-slider"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between">
+                            <label class="text-white font-medium text-sm flex items-center">
+                                📳 <span class="ml-2">Haptic Feedback</span>
+                            </label>
+                            <div class="toggle-switch active" id="hapticToggle">
+                                <div class="toggle-slider"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Statistics -->
+                    <div class="space-y-4">
+                        <h3 class="text-white font-medium flex items-center">
+                            📊 <span class="ml-2">Your Statistics</span>
+                        </h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="stat-card">
+                                <div class="text-white font-bold text-2xl" id="totalGames">0</div>
+                                <div class="text-gray-400 text-sm mt-1">Games Played</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="text-white font-bold text-2xl" id="avgScore">0</div>
+                                <div class="text-gray-400 text-sm mt-1">Average Score</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Achievements -->
+                    <div class="space-y-4">
+                        <h3 class="text-white font-medium flex items-center">
+                            🏆 <span class="ml-2">Achievements</span>
+                        </h3>
+                        <div id="achievementsList" class="space-y-2">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <!-- Reset Button -->
+                    <button id="resetStats" class="btn-danger w-full p-3 text-white rounded-lg font-bold text-sm transition-all">
+                        🗑️ Reset All Statistics
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Particle Container -->
+        <div id="particleContainer" class="absolute inset-0 pointer-events-none z-10"></div>
+    </div>
+
+    <script>
+        // === PWA SETUP WITH BLOB URLS ===
+        
+        const serviceWorkerCode = `
+            const CACHE_NAME = 'flappy-adventure-v2.0.0';
+            const urlsToCache = [
+                './',
+                './index.html',
+                'https://cdn.tailwindcss.com'
+            ];
+
+            self.addEventListener('install', (event) => {
+                console.log('[SW] Installing...');
+                event.waitUntil(
+                    caches.open(CACHE_NAME)
+                        .then((cache) => {
+                            console.log('[SW] Caching files');
+                            return cache.addAll(urlsToCache);
+                        })
+                        .catch((error) => {
+                            console.error('[SW] Caching failed:', error);
+                        })
+                );
+                self.skipWaiting();
+            });
+
+            self.addEventListener('fetch', (event) => {
+                event.respondWith(
+                    caches.match(event.request)
+                        .then((response) => {
+                            if (response) {
+                                return response;
+                            }
+                            return fetch(event.request).catch(() => {
+                                // Return offline fallback if needed
+                                if (event.request.destination === 'document') {
+                                    return caches.match('./index.html');
+                                }
+                            });
+                        })
+                );
+            });
+
+            self.addEventListener('activate', (event) => {
+                console.log('[SW] Activating...');
+                event.waitUntil(
+                    caches.keys().then((cacheNames) => {
+                        return Promise.all(
+                            cacheNames.map((cacheName) => {
+                                if (cacheName !== CACHE_NAME) {
+                                    console.log('[SW] Deleting old cache:', cacheName);
+                                    return caches.delete(cacheName);
+                                }
+                            })
+                        );
+                    })
+                );
+                self.clients.claim();
+            });
+        `;
+
+        const manifestData = {
+            "name": "Flappy Adventure PWA",
+            "short_name": "FlappyPWA",
+            "description": "The ultimate Flappy Bird experience - offline ready PWA with themes, achievements and haptic feedback!",
+            "start_url": "./",
+            "display": "standalone",
+            "orientation": "portrait-primary",
+            "theme_color": "#1f2937",
+            "background_color": "#1f2937",
+            "scope": "./",
+            "categories": ["games", "entertainment"],
+            "lang": "en",
+            "icons": [
+                {
+                    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23667eea'/%3E%3Cstop offset='100%25' stop-color='%23764ba2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' fill='url(%23bg)'/%3E%3Cellipse cx='96' cy='90' rx='30' ry='22' fill='%23FFC649' stroke='%23FF8C42' stroke-width='3'/%3E%3Ccircle cx='108' cy='84' r='4' fill='white'/%3E%3Ccircle cx='109' cy='83' r='2' fill='black'/%3E%3Cpath d='M126 90 L142 93 L126 96 Z' fill='%23FF8C42'/%3E%3Ctext x='96' y='140' text-anchor='middle' fill='white' font-size='18' font-weight='bold' font-family='Arial'%3EFlappy%3C/text%3E%3Ctext x='96' y='160' text-anchor='middle' fill='white' font-size='14' font-family='Arial'%3EAdventure%3C/text%3E%3C/svg%3E",
+                    "sizes": "192x192",
+                    "type": "image/svg+xml",
+                    "purpose": "any maskable"
+                },
+                {
+                    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23667eea'/%3E%3Cstop offset='100%25' stop-color='%23764ba2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' fill='url(%23bg)'/%3E%3Cellipse cx='256' cy='240' rx='80' ry='58' fill='%23FFC649' stroke='%23FF8C42' stroke-width='6'/%3E%3Ccircle cx='286' cy='220' r='12' fill='white'/%3E%3Ccircle cx='290' cy='216' r='6' fill='black'/%3E%3Cpath d='M336 240 L380 248 L336 256 Z' fill='%23FF8C42'/%3E%3Ctext x='256' y='360' text-anchor='middle' fill='white' font-size='36' font-weight='bold' font-family='Arial'%3EFlappy Adventure%3C/text%3E%3C/svg%3E",
+                    "sizes": "512x512",
+                    "type": "image/svg+xml"
+                }
+            ]
+        };
+
+        // Register Service Worker and Manifest
+        let swRegistration = null;
+        
+        if ('serviceWorker' in navigator) {
+            const swBlob = new Blob([serviceWorkerCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+
+            const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = manifestUrl;
+            document.head.appendChild(manifestLink);
+
+            navigator.serviceWorker.register(swUrl)
+                .then((registration) => {
+                    swRegistration = registration;
+                    console.log('🎉 PWA registered successfully');
+                    updatePWAStatus('✅ PWA Active - Offline Ready!');
+                })
+                .catch((error) => {
+                    console.error('❌ PWA registration failed:', error);
+                    updatePWAStatus('❌ PWA Registration Failed');
+                });
+        }
+
+        function updatePWAStatus(status) {
+            const statusEl = document.getElementById('pwaStatus');
+            if (statusEl) statusEl.textContent = status;
+        }
+
+        // === PWA INSTALL BANNER ===
+        let deferredPrompt = null;
+        const installBanner = document.getElementById('installBanner');
+        const installBtn = document.getElementById('installBtn');
+        const dismissBanner = document.getElementById('dismissBanner');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBanner.classList.remove('hidden');
+            installBanner.style.transform = 'translateY(0)';
+        });
+
+        installBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log(`PWA install: ${outcome}`);
+            
+            deferredPrompt = null;
+            installBanner.style.transform = 'translateY(-100%)';
+            setTimeout(() => installBanner.classList.add('hidden'), 300);
+        });
+
+        dismissBanner.addEventListener('click', () => {
+            installBanner.style.transform = 'translateY(-100%)';
+            setTimeout(() => installBanner.classList.add('hidden'), 300);
+        });
+
+        // === GAME CONFIGURATION ===
+        const gameConfig = {
+            difficulty: {
+                easy: { pipeGap: 140, speed: 1.0, speedIncrease: 0 },
+                medium: { pipeGap: 100, speed: 1.2, speedIncrease: 0 },
+                hard: { pipeGap: 100, speed: 1.2, speedIncrease: 0.02 }
+            },
+            themes: {
+                classic: { bg: ['#4ec0ca', '#87CEEB'], pipe: '#5CBF3C', ground: '#ded895' },
+                sunset: { bg: ['#FF6B6B', '#FFE66D'], pipe: '#FF8E53', ground: '#8B4513' },
+                ocean: { bg: ['#0F4C75', '#3282B8'], pipe: '#BBE1FA', ground: '#C4B5A0' },
+                neon: { bg: ['#0D1B2A', '#1B263B'], pipe: '#00F5FF', ground: '#415A77' },
+                retro: { bg: ['#8B7355', '#A0937D'], pipe: '#654321', ground: '#D2B48C' },
+                space: { bg: ['#000428', '#004e92'], pipe: '#6c5ce7', ground: '#2d3436' }
+            },
+            skins: {
+                classic: { color: '#FFC649', accent: '#FF8C42' },
+                ninja: { color: '#2C3E50', accent: '#E74C3C' },
+                robot: { color: '#95A5A6', accent: '#3498DB' },
+                rainbow: { color: 'rainbow', accent: '#FFFFFF' },
+                pirate: { color: '#8B4513', accent: '#DAA520' }
+            }
+        };
+
+        // === GAME STATE ===
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameState = 'ready';
+        let score = 0;
+        let frameCount = 0;
+        let gameSpeed = 1.2;
+        let lastJumpTime = 0;
+
+        // Settings
+        let settings = {
+            difficulty: 'medium',
+            theme: 'classic',
+            skin: 'classic',
+            sound: true,
+            haptic: true,
+            ...JSON.parse(localStorage.getItem('flappySettings') || '{}')
+        };
+
+        // Statistics
+        let stats = {
+            totalGames: 0,
+            totalScore: 0,
+            highScore: parseInt(localStorage.getItem('flappyHighScore')) || 0,
+            achievements: [],
+            ...JSON.parse(localStorage.getItem('flappyStats') || '{}')
+        };
+
+        // Achievements
+        const achievements = [
+            { id: 'first', name: 'First Flight', desc: 'Score your first point', icon: '🎯', threshold: 1, unlocked: false },
+            { id: 'ten', name: 'Rising Star', desc: 'Score 10 points', icon: '⭐', threshold: 10, unlocked: false },
+            { id: 'twentyfive', name: 'Sky Walker', desc: 'Score 25 points', icon: '🚀', threshold: 25, unlocked: false },
+            { id: 'fifty', name: 'High Flyer', desc: 'Score 50 points', icon: '👑', threshold: 50, unlocked: false },
+            { id: 'hundred', name: 'Legend', desc: 'Score 100 points', icon: '🦅', threshold: 100, unlocked: false }
+        ];
+
+        // === UTILITY FUNCTIONS ===
+        function saveData() {
+            localStorage.setItem('flappySettings', JSON.stringify(settings));
+            localStorage.setItem('flappyStats', JSON.stringify(stats));
+            localStorage.setItem('flappyHighScore', stats.highScore.toString());
+        }
+
+        function loadData() {
+            // Sync achievements with saved data
+            achievements.forEach(achievement => {
+                achievement.unlocked = stats.achievements.includes(achievement.id);
+            });
+            updateUI();
+            updateStatsDisplay();
+            updateAchievementsDisplay();
+        }
+
+        function triggerHaptic(type = 'light') {
+            if (!settings.haptic || !navigator.vibrate) return;
+            
+            const patterns = {
+                light: 15,
+                medium: 30,
+                heavy: [30, 15, 30],
+                success: [10, 5, 10, 5, 15]
+            };
+            
+            try {
+                navigator.vibrate(patterns[type] || patterns.light);
+            } catch (e) {
+                console.log('Haptic feedback failed:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!settings.sound) return;
+            
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                const soundConfig = {
+                    flap: { freq: 400, duration: 0.1 },
+                    score: { freq: 800, duration: 0.2 },
+                    crash: { freq: 150, duration: 0.4 }
+                };
+                
+                const config = soundConfig[type] || soundConfig.flap;
+                oscillator.frequency.value = config.freq;
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + config.duration);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + config.duration);
+            } catch (e) {
+                console.log('Audio failed:', e);
+            }
+        }
+
+        function createParticles(x, y, color = '#FFD700', count = 6) {
+            const container = document.getElementById('particleContainer');
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle absolute w-2 h-2 rounded-full pointer-events-none';
+                particle.style.backgroundColor = color;
+                particle.style.left = (x + (Math.random() - 0.5) * 20) + 'px';
+                particle.style.top = (y + (Math.random() - 0.5) * 20) + 'px';
+                particle.style.animationDelay = (Math.random() * 0.2) + 's';
+                container.appendChild(particle);
+                
+                setTimeout(() => particle.remove(), 1200);
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
+            for (let i = 0; i < 25; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti-piece';
+                    confetti.style.left = Math.random() * window.innerWidth + 'px';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDelay = Math.random() * 0.3 + 's';
+                    document.body.appendChild(confetti);
+                    
+                    setTimeout(() => confetti.remove(), 2500);
+                }, i * 30);
+            }
+        }
+
+        function screenShake() {
+            document.getElementById('gameContainer').classList.add('screen-shake');
+            setTimeout(() => {
+                document.getElementById('gameContainer').classList.remove('screen-shake');
+            }, 400);
+        }
+
+        function showAchievement(achievement) {
+            const toast = document.createElement('div');
+            toast.className = 'achievement-toast';
+            toast.innerHTML = `
+                <div class="flex items-center">
+                    <span class="text-xl mr-2">${achievement.icon}</span>
+                    <div>
+                        <div class="font-bold text-sm">${achievement.name}</div>
+                        <div class="text-xs opacity-80">${achievement.desc}</div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        // === BIRD OBJECT ===
+        const bird = {
+            x: 60,
+            y: canvas.height / 2,
+            width: 18,
+            height: 14,
+            velocity: 0,
+            gravity: 0.25,
+            jumpStrength: -4.8,
+            rotation: 0,
+            
+            update() {
+                if (gameState === 'playing') {
+                    this.velocity += this.gravity;
+                    this.velocity = Math.min(this.velocity, 12);
+                    this.y += this.velocity;
+                    this.rotation = Math.min(this.velocity * 6, 90) * Math.PI / 180;
+                }
+            },
+            
+            jump() {
+                const now = Date.now();
+                if (now - lastJumpTime < 120) return;
+                lastJumpTime = now;
+                
+                this.velocity = this.jumpStrength;
+                triggerHaptic('light');
+                playSound('flap');
+            },
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.width/2, this.y + this.height/2);
+                ctx.rotate(this.rotation);
+                
+                const skin = gameConfig.skins[settings.skin];
+                
+                if (skin.color === 'rainbow') {
+                    const hue = (frameCount * 2) % 360;
+                    ctx.fillStyle = `hsl(${hue}, 65%, 55%)`;
+                } else {
+                    ctx.fillStyle = skin.color;
+                }
+                
+                // Bird body
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.width/2, this.height/2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = skin.accent;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                
+                // Bird features based on skin
+                if (settings.skin === 'ninja') {
+                    ctx.fillStyle = '#2C3E50';
+                    ctx.fillRect(-this.width/2, -2, this.width, 4);
+                } else if (settings.skin === 'pirate') {
+                    ctx.fillStyle = '#2C3E50';
+                    ctx.fillRect(-this.width/2 - 2, -this.height/2 - 3, this.width + 4, 3);
+                } else if (settings.skin === 'robot') {
+                    ctx.fillStyle = '#3498DB';
+                    ctx.fillRect(-this.width/2 + 2, -this.height/2 + 2, this.width - 4, 2);
+                    ctx.fillRect(-this.width/2 + 2, this.height/2 - 4, this.width - 4, 2);
+                }
+                
+                // Eye
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(this.width/2 - 4, -this.height/2 + 3, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(this.width/2 - 3, -this.height/2 + 3, 1.2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Beak
+                ctx.fillStyle = skin.accent;
+                ctx.beginPath();
+                ctx.moveTo(this.width/2, -1.5);
+                ctx.lineTo(this.width/2 + 5, 0);
+                ctx.lineTo(this.width/2, 1.5);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+        };
+
+        // === PIPES ===
+        let pipes = [];
+        const pipeWidth = 30;
+        let lastPipeFrame = 0;
+
+        function createPipe() {
+            const diffConfig = gameConfig.difficulty[settings.difficulty];
+            const minY = 60;
+            const maxY = canvas.height - diffConfig.pipeGap - 80;
+            const gapY = Math.random() * (maxY - minY) + minY;
+            
+            pipes.push({
+                x: canvas.width,
+                topHeight: gapY,
+                bottomY: gapY + diffConfig.pipeGap,
+                bottomHeight: canvas.height - (gapY + diffConfig.pipeGap) - 60,
+                passed: false,
+                scored: false
+            });
+        }
+
+        function updatePipes() {
+            if (gameState !== 'playing') return;
+            
+            const diffConfig = gameConfig.difficulty[settings.difficulty];
+            gameSpeed = diffConfig.speed + (diffConfig.speedIncrease * score);
+            
+            pipes.forEach((pipe, index) => {
+                pipe.x -= gameSpeed;
+                
+                if (!pipe.scored && pipe.x + pipeWidth < bird.x) {
+                    pipe.scored = true;
+                    score++;
+                    document.getElementById('score').textContent = score;
+                    
+                    triggerHaptic('success');
+                    playSound('score');
+                    createParticles(bird.x, bird.y, '#FFD700', 5);
+                    
+                    checkAchievements();
+                }
+                
+                if (pipe.x + pipeWidth < 0) {
+                    pipes.splice(index, 1);
+                }
+            });
+            
+            if (frameCount - lastPipeFrame >= 140 / gameSpeed) {
+                createPipe();
+                lastPipeFrame = frameCount;
+            }
+        }
+
+        function drawPipes() {
+            const theme = gameConfig.themes[settings.theme];
+            ctx.fillStyle = theme.pipe;
+            
+            pipes.forEach(pipe => {
+                // Top pipe
+                ctx.fillRect(pipe.x, 0, pipeWidth, pipe.topHeight - 18);
+                // Top pipe cap
+                ctx.fillRect(pipe.x - 3, pipe.topHeight - 18, pipeWidth + 6, 18);
+                
+                // Bottom pipe
+                ctx.fillRect(pipe.x, pipe.bottomY + 18, pipeWidth, pipe.bottomHeight - 18);
+                // Bottom pipe cap
+                ctx.fillRect(pipe.x - 3, pipe.bottomY, pipeWidth + 6, 18);
+                
+                // Pipe highlights
+                ctx.fillStyle = 'rgba(255,255,255,0.15)';
+                ctx.fillRect(pipe.x + 2, 0, 2, pipe.topHeight - 18);
+                ctx.fillRect(pipe.x + 2, pipe.bottomY + 18, 2, pipe.bottomHeight - 18);
+                ctx.fillStyle = theme.pipe;
+            });
+        }
+
+        // === BACKGROUND ===
+        let groundOffset = 0;
+
+        function drawBackground() {
+            const theme = gameConfig.themes[settings.theme];
+            
+            // Sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height - 60);
+            gradient.addColorStop(0, theme.bg[0]);
+            gradient.addColorStop(1, theme.bg[1]);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height - 60);
+            
+            // Clouds
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            for (let i = 0; i < 4; i++) {
+                const x = ((frameCount * 0.2 + i * 80) % (canvas.width + 40)) - 20;
+                const y = 50 + i * 30;
+                ctx.beginPath();
+                ctx.arc(x, y, 12, 0, Math.PI * 2);
+                ctx.arc(x + 8, y, 10, 0, Math.PI * 2);
+                ctx.arc(x + 16, y, 12, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Ground
+            ctx.fillStyle = theme.ground;
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+            
+            // Ground pattern
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            for (let x = groundOffset; x < canvas.width + 20; x += 20) {
+                ctx.fillRect(x, canvas.height - 60, 2, 60);
+            }
+        }
+
+        // === COLLISION DETECTION ===
+        function checkCollisions() {
+            if (gameState !== 'playing') return;
+            
+            // Ground/ceiling
+            if (bird.y + bird.height >= canvas.height - 60 || bird.y <= 0) {
+                gameOver();
+                return;
+            }
+            
+            // Pipes (improved collision detection)
+            pipes.forEach(pipe => {
+                if (bird.x + bird.width - 3 > pipe.x && bird.x + 3 < pipe.x + pipeWidth) {
+                    if (bird.y + 3 < pipe.topHeight || bird.y + bird.height - 3 > pipe.bottomY) {
+                        gameOver();
+                    }
+                }
+            });
+        }
+
+        // === GAME SCREENS ===
+        function drawGameOver() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const panelWidth = 240;
+            const panelHeight = 160;
+            const panelX = (canvas.width - panelWidth) / 2;
+            const panelY = (canvas.height - panelHeight) / 2;
+            
+            // Panel background
+            const gradient = ctx.createLinearGradient(panelX, panelY, panelX, panelY + panelHeight);
+            gradient.addColorStop(0, '#374151');
+            gradient.addColorStop(1, '#1f2937');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+            
+            // Panel border
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+            
+            // Text
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 28px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('GAME OVER', canvas.width/2, panelY + 45);
+            
+            ctx.font = '18px Arial';
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText(`Score: ${score}`, canvas.width/2, panelY + 80);
+            ctx.fillText(`Best: ${stats.highScore}`, canvas.width/2, panelY + 105);
+            
+            ctx.font = '14px Arial';
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText('Tap to play again', canvas.width/2, panelY + 135);
+            
+            ctx.textAlign = 'left';
+        }
+
+        function drawReady() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            
+            const readyY = canvas.height/2 - 40;
+            ctx.strokeText('GET READY', canvas.width/2, readyY);
+            ctx.fillText('GET READY', canvas.width/2, readyY);
+            
+            ctx.font = '18px Arial';
+            ctx.fillStyle = '#fbbf24';
+            ctx.strokeText('Tap anywhere to start', canvas.width/2, readyY + 50);
+            ctx.fillText('Tap anywhere to start', canvas.width/2, readyY + 50);
+            
+            ctx.textAlign = 'left';
+        }
+
+        // === ACHIEVEMENTS ===
+        function checkAchievements() {
+            achievements.forEach(achievement => {
+                if (!achievement.unlocked && score >= achievement.threshold) {
+                    achievement.unlocked = true;
+                    stats.achievements.push(achievement.id);
+                    showAchievement(achievement);
+                    triggerHaptic('heavy');
+                    updateAchievementsDisplay();
+                    saveData();
+                }
+            });
+        }
+
+        // === GAME FLOW ===
+        function gameOver() {
+            gameState = 'gameOver';
+            triggerHaptic('heavy');
+            playSound('crash');
+            screenShake();
+            
+            stats.totalGames++;
+            stats.totalScore += score;
+            
+            if (score > stats.highScore) {
+                stats.highScore = score;
+                document.getElementById('highScore').textContent = stats.highScore;
+                createConfetti();
+            }
+            
+            updateStatsDisplay();
+            saveData();
+        }
+
+        function restart() {
+            bird.y = canvas.height / 2;
+            bird.velocity = 0;
+            bird.rotation = 0;
+            pipes = [];
+            score = 0;
+            frameCount = 0;
+            lastPipeFrame = -140;
+            groundOffset = 0;
+            gameSpeed = gameConfig.difficulty[settings.difficulty].speed;
+            gameState = 'ready';
+            
+            document.getElementById('score').textContent = score;
+            document.getElementById('instructions').innerHTML = '🎮 TAP TO PLAY 🎮';
+        }
+
+        function jump() {
+            if (gameState === 'ready') {
+                gameState = 'playing';
+                document.getElementById('instructions').innerHTML = '';
+                bird.jump();
+            } else if (gameState === 'playing') {
+                bird.jump();
+            } else if (gameState === 'gameOver') {
+                restart();
+            }
+        }
+
+        // === UI FUNCTIONS ===
+        function updateUI() {
+            document.getElementById('difficultySelect').value = settings.difficulty;
+            document.getElementById('themeSelect').value = settings.theme;
+            document.getElementById('skinSelect').value = settings.skin;
+            
+            const soundToggle = document.getElementById('soundToggle');
+            const hapticToggle = document.getElementById('hapticToggle');
+            
+            soundToggle.classList.toggle('active', settings.sound);
+            hapticToggle.classList.toggle('active', settings.haptic);
+            
+            const descriptions = {
+                easy: "Wider gaps between pipes - perfect for beginners and casual play",
+                medium: "Standard Flappy Bird experience with balanced difficulty", 
+                hard: "Normal gaps but speed increases with score - challenge for experts!"
+            };
+            document.getElementById('difficultyDesc').textContent = descriptions[settings.difficulty];
+        }
+
+        function updateStatsDisplay() {
+            document.getElementById('totalGames').textContent = stats.totalGames;
+            document.getElementById('avgScore').textContent = 
+                stats.totalGames > 0 ? Math.round(stats.totalScore / stats.totalGames) : 0;
+            document.getElementById('highScore').textContent = stats.highScore;
+        }
+
+        function updateAchievementsDisplay() {
+            const container = document.getElementById('achievementsList');
+            container.innerHTML = '';
+            
+            achievements.forEach(achievement => {
+                const div = document.createElement('div');
+                div.className = `achievement-item ${achievement.unlocked ? 'unlocked' : ''}`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <span class="text-lg mr-3 ${achievement.unlocked ? '' : 'opacity-40'}">${achievement.icon}</span>
+                            <div>
+                                <div class="font-bold text-sm text-white">${achievement.name}</div>
+                                <div class="text-xs ${achievement.unlocked ? 'text-green-200' : 'text-gray-400'}">${achievement.desc}</div>
+                            </div>
+                        </div>
+                        ${achievement.unlocked ? '<span class="text-green-300 text-lg">✓</span>' : '<span class="text-gray-500 text-xs">' + achievement.threshold + '</span>'}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // === EVENT LISTENERS ===
+        
+        // Settings panel
+        document.getElementById('settingsBtn').addEventListener('click', () => {
+            document.getElementById('settingsPanel').classList.remove('hidden');
+            triggerHaptic('light');
+        });
+
+        document.getElementById('closeSettings').addEventListener('click', () => {
+            document.getElementById('settingsPanel').classList.add('hidden');
+            saveData();
+        });
+
+        // Click outside to close settings
+        document.getElementById('settingsPanel').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                document.getElementById('settingsPanel').classList.add('hidden');
+                saveData();
+            }
+        });
+
+        // Settings controls
+        document.getElementById('difficultySelect').addEventListener('change', (e) => {
+            settings.difficulty = e.target.value;
+            updateUI();
+        });
+
+        document.getElementById('themeSelect').addEventListener('change', (e) => {
+            settings.theme = e.target.value;
+        });
+
+        document.getElementById('skinSelect').addEventListener('change', (e) => {
+            settings.skin = e.target.value;
+        });
+
+        document.getElementById('soundToggle').addEventListener('click', () => {
+            settings.sound = !settings.sound;
+            updateUI();
+            if (settings.sound) playSound('score');
+        });
+
+        document.getElementById('hapticToggle').addEventListener('click', () => {
+            settings.haptic = !settings.haptic;
+            updateUI();
+            triggerHaptic('medium');
+        });
+
+        document.getElementById('resetStats').addEventListener('click', () => {
+            if (confirm('🗑️ Reset all statistics and achievements?\n\nThis action cannot be undone!')) {
+                stats = { totalGames: 0, totalScore: 0, highScore: 0, achievements: [] };
+                achievements.forEach(a => a.unlocked = false);
+                updateStatsDisplay();
+                updateAchievementsDisplay();
+                saveData();
+                triggerHaptic('heavy');
+            }
+        });
+
+        // Game controls
+        function handleInput(e) {
+            e.preventDefault();
+            jump();
+        }
+
+        // Touch controls
+        canvas.addEventListener('touchstart', handleInput, { passive: false });
+        canvas.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+        canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+        // Mouse controls
+        canvas.addEventListener('mousedown', handleInput);
+        
+        // Keyboard controls (desktop)
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+                handleInput(e);
+            }
+        });
+
+        // Prevent context menu
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // === GAME LOOP ===
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            bird.update();
+            updatePipes();
+            checkCollisions();
+            
+            drawPipes();
+            bird.draw();
+            
+            if (gameState === 'ready') {
+                drawReady();
+            } else if (gameState === 'gameOver') {
+                drawGameOver();
+            }
+            
+            if (gameState === 'playing') {
+                frameCount++;
+                groundOffset = (groundOffset - gameSpeed) % 20;
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // === RESPONSIVE CANVAS ===
+        function resizeCanvas() {
+            const container = document.getElementById('gameContainer');
+            const containerWidth = window.innerWidth - 32; // Account for padding
+            const containerHeight = window.innerHeight - 32;
+            const aspectRatio = 320 / 568;
+            
+            let newWidth, newHeight;
+            
+            if (window.innerWidth >= 768) {
+                // Desktop: fixed size
+                newWidth = Math.min(400, containerWidth);
+                newHeight = Math.min(600, containerHeight);
+            } else {
+                // Mobile: responsive
+                if (containerWidth / containerHeight > aspectRatio) {
+                    newHeight = containerHeight;
+                    newWidth = newHeight * aspectRatio;
+                } else {
+                    newWidth = containerWidth;
+                    newHeight = newWidth / aspectRatio;
+                }
+            }
+            
+            canvas.style.width = newWidth + 'px';
+            canvas.style.height = newHeight + 'px';
+        }
+
+        // === INITIALIZATION ===
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(resizeCanvas, 200);
+        });
+
+        // Initialize
+        loadData();
+        resizeCanvas();
+        gameLoop();
+        
+        console.log('🎮 Flappy Adventure PWA initialized successfully!');
+    </script>
+</body>
+</html>
